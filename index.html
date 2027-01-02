@@ -8,36 +8,37 @@
   <link rel="icon" href="./mark.svg" />
   <link rel="preload" href="./galaxy.webp" as="image" crossorigin="anonymous" />
   <title>Parsec Drift</title>
-  <style>body{background:#03060d;color:#fff;margin:0}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;z-index:9;background:#03060d;font:14px monospace}#loading img{margin:0 auto 24px}</style>
+  <style>body{background:#03060d;color:#fff;margin:0}</style>
 </head>
 <body>
-  <div id="loading" role="status"><img src="./mark.svg" width="54" alt=""><span>Starting Marigold…</span></div>
   <canvas id="space" aria-label="Flight view"></canvas>
   <div id="shade"></div>
-  <div id="labels"></div>
-  <svg id="reticle" aria-hidden="true" viewBox="-40 -24 80 48" fill="none" stroke="currentColor" stroke-width="1.4">
-    <path d="M-34 0h15m38 0h15M-11-8a14 14 0 0 0 0 16m22 0a14 14 0 0 0 0-16M0-19v6"/>
-    <circle r="1.8" fill="currentColor" stroke="none"/>
-  </svg>
-  <header>
-    <h1><img src="./mark.svg" alt="" /> <span>PARSEC <b>DRIFT</b></span></h1>
-    <div id="lookup">
-      <div id="field">
-        <svg class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
-        <input id="search" aria-label="Search stars by name or ID" placeholder="Search stars by name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-controls="results" aria-expanded="false" />
-        <kbd>/</kbd>
-        <button id="clear" class="plain" aria-label="Close search">×</button>
-      </div>
-      <div id="dropdown" class="panel" hidden>
-        <div id="resultTitle" class="caption"></div>
-        <div id="results" role="listbox" aria-label="Stars"></div>
-        <div id="searchFoot"></div>
-      </div>
+  <main id="menu">
+    <h1><img src="./mark.svg" alt="" /><span>PARSEC <b>DRIFT</b></span></h1>
+    <button id="start" disabled>
+      <svg viewBox="0 0 16 18" width="15" height="17" aria-hidden="true"><path fill="currentColor" d="M1 2.6Q1 .6 3 1.6l11.5 6.5q1.5.9 0 1.8L3 16.4Q1 17.4 1 15.4Z"/></svg>
+      Start
+    </button>
+    <div id="loading" role="status">Loading stars…</div>
+    <div id="hints">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Steer</span></span>
+      <span><kbd>Shift</kbd><span>Boost</span></span>
+      <span><kbd>Space</kbd><span>Stop</span></span>
+      <span><kbd>C</kbd><span>Camera</span></span>
     </div>
+  </main>
+  <div id="game" hidden>
+    <div id="labels"></div>
+    <svg id="reticle" aria-hidden="true" viewBox="-40 -24 80 48" fill="none" stroke="currentColor" stroke-width="1.4">
+      <path d="M-34 0h15m38 0h15M-11-8a14 14 0 0 0 0 16m22 0a14 14 0 0 0 0-16M0-19v6"/>
+      <circle r="1.8" fill="currentColor" stroke="none"/>
+    </svg>
     <nav aria-label="Flight controls">
-      <button id="home" title="Return to the Sun" aria-label="Home">
+      <button id="home" title="Exit to start screen" aria-label="Home">
         <svg class="icon" viewBox="0 0 24 24"><path d="m3.5 10 8.5-7 8.5 7v9.3q0 1.7-1.7 1.7H15v-7H9v7H5.2q-1.7 0-1.7-1.7Z"/></svg>
-        <span>Home</span>
+      </button>
+      <button id="openSearch" title="Search stars (/)" aria-label="Search stars" aria-haspopup="dialog" aria-controls="lookup">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
       </button>
       <button id="view" title="Cockpit view (C)" aria-label="Cockpit view" aria-pressed="false">
         <svg class="icon" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13.5" height="12" rx="2.4"/><path d="m16 10 5.5-3.5v11L16 14Z"/></svg>
@@ -45,65 +46,41 @@
       <button id="sound" title="Turn sound on (M)" aria-label="Turn sound on" aria-pressed="false">
         <svg class="icon" viewBox="0 0 24 24"><path d="m2 9 4.4-.05L12 4v16l-5.6-5H2Z"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/><path class="on" d="M16 8a6 6 0 0 1 0 8m2.9-11a10 10 0 0 1 0 14"/></svg>
       </button>
-      <button id="help" aria-label="Flight guide" title="Flight guide (?)">
-        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="M9.25 9.3a2.8 2.8 0 1 1 4.1 2.4Q12 12.4 12 14m0 2.6v.25"/></svg>
+      <button id="swap" title="Swap touch controls" aria-label="Swap touch controls" aria-pressed="false">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg>
       </button>
     </nav>
-  </header>
-  <div id="target" class="panel" hidden>
-    <div><div id="targetName"></div><div id="targetInfo"></div></div>
-    <button id="jump"><kbd>J</kbd> Jump</button>
-    <button id="dismiss" class="plain" aria-label="Clear star selection">×</button>
-  </div>
-  <div id="notice" role="status"></div>
-  <section id="flight" aria-label="Ship status">
-    <div class="caption">
-      <svg class="icon" viewBox="0 0 28 24"><path d="M3 7.5 14 2l11 5.5M3 13l11-5.5L25 13M3 18.5 14 13l11 5.5"/></svg>
-      Marigold
+    <dialog id="lookup" class="panel" aria-label="Search stars">
+      <div id="field">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
+        <input id="search" aria-label="Search stars by name or ID" placeholder="Search stars by name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-controls="results" aria-expanded="false" autofocus />
+        <button id="clear" class="plain" aria-label="Close search">×</button>
+      </div>
+      <div id="dropdown">
+        <div id="resultTitle" class="caption"></div>
+        <div id="results" role="listbox" aria-label="Stars"></div>
+        <div id="searchFoot"></div>
+      </div>
+      <footer>
+        Adapted from <a href="https://github.com/astronexus/HYG-Database/tree/main/hyg" target="_blank" rel="noopener">HYG v4.1 by David Nash / Astronexus</a> ·
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a> ·
+        <a href="./data/MATCHES.md" target="_blank" rel="noopener">Match report</a>
+      </footer>
+    </dialog>
+    <div id="target" class="panel" hidden>
+      <div><div id="targetName"></div><div id="targetInfo"></div></div>
+      <button id="jump"><kbd>J</kbd> Jump</button>
+      <button id="dismiss" class="plain" aria-label="Clear star selection">×</button>
     </div>
-    <div id="readout"><span id="speed">0.08</span><span class="unit">pc/s</span><span id="mode">Cruise</span></div>
-    <div id="thrust"><div></div></div>
-  </section>
-  <section id="near" aria-label="Nearest star">
-    <div class="caption"><span id="nearTitle">Nearest star</span><span class="rule"></span></div>
-    <div id="starMain">
-      <canvas id="orb" width="192" height="192"></canvas>
-      <div><div id="starName"></div><div id="region"></div></div>
+    <div id="notice" role="status"></div>
+    <div id="touch">
+      <div id="stick" role="group" aria-label="Drag to steer"><div id="stickKnob"></div></div>
+      <button id="brake" aria-label="Stop" aria-pressed="false">
+        <svg class="icon" viewBox="0 0 24 24"><path class="off" d="M8 5v14m8-14v14" stroke-width="4"/><path class="on" d="M6 4v16l13-8Z" fill="currentColor"/></svg>
+      </button>
+      <button id="boost" aria-label="Hold to boost"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 7-6 7 6M5 18l7-6 7 6"/></svg>Boost</button>
     </div>
-    <div class="metadata"><span id="spectral"></span> <span class="sep">·</span> <span id="magnitude"></span></div>
-    <div id="range"></div>
-  </section>
-  <div id="hints">
-    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>Steer</span></span>
-    <span><kbd>Shift</kbd> <span>Boost</span></span>
-    <span><kbd>Space</kbd> <span id="stopLabel">Stop</span></span>
   </div>
-  <div id="touch">
-    <div id="stick" role="group" aria-label="Drag to steer"><div id="stickKnob"></div></div>
-    <button id="brake" aria-label="Stop">
-      <svg class="icon" viewBox="0 0 24 24"><path class="off" d="M8 5v14m8-14v14" stroke-width="4"/><path class="on" d="M6 4v16l13-8Z" fill="currentColor"/></svg>
-    </button>
-    <button id="boost" aria-label="Hold to boost"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 7-6 7 6M5 18l7-6 7 6"/></svg>Boost</button>
-  </div>
-  <dialog id="guide" class="panel" aria-labelledby="guideTitle">
-    <form method="dialog"><button class="plain" aria-label="Close guide">×</button></form>
-    <div class="caption">Marigold</div>
-    <h2 id="guideTitle">Flight guide</h2>
-    <p>The Marigold cruises on its own. Steer toward a star, or stop anywhere to take in the view.</p>
-    <div class="keys">
-      <div>Steer or look around <span>WASD / Arrows</span></div>
-      <div>Hold to boost <span>Shift</span></div>
-      <div>Stop or resume <span>Space</span></div>
-      <div>Find a star <span>/</span></div>
-      <div>Jump to selected star <span>J</span></div>
-      <div>Switch camera <span>C</span></div>
-      <div>Toggle sound <span>M</span></div>
-    </div>
-    <p class="touchGuide">Drag the joystick to steer. Hold Boost to speed up. Tap pause to stop or resume. You can still turn while stopped.</p>
-    <p>Drag the sky to steer. Stop in chase view to orbit the ship. Select a star label or search by name, HR or HD number, then choose Jump. Home returns you to the Sun.</p>
-    <p class="fine">1 pc = 3.26 light-years. Brightness is apparent visual magnitude. Smaller numbers mean brighter stars. The sky backdrop is decorative.</p>
-    <p class="fine">Star data adapted from <a href="https://github.com/astronexus/HYG-Database/tree/main/hyg" target="_blank" rel="noopener">HYG v4.1, David Nash / Astronexus</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. <a href="./data/MATCHES.md" target="_blank" rel="noopener">Catalogue match report</a></p>
-  </dialog>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

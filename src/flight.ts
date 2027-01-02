@@ -34,7 +34,7 @@ export class Flight {
     if (this.jump) return
     // Approach slightly off-axis, so the star passes the canopy as we resume.
     const to = star.position.clone()
-    if (star.pc !== 0) to.add(new Vector3(.066, -.061, .42).applyQuaternion(this.attitude))
+    if (star.pc !== 0) to.add(new Vector3(.034, -.043, .49).applyQuaternion(this.attitude))
     this.jump = { star, to, from: this.position.clone(), elapsed: 0, rotation: this.attitude.clone() }
     this.stopped = false
     this.yaw = this.pitch = 0

@@ -15,7 +15,10 @@ async function start() {
   const catalogue = rows.map(makeStar)
   const canvas = el<HTMLCanvasElement>('space')
   const scene = await sceneFor(canvas, flight, catalogue.filter(located))
-  const guide = el<HTMLDialogElement>('guide')
+  const menu = el('menu')
+  const game = el('game')
+  const startButton = el<HTMLButtonElement>('start')
+  const lookup = el<HTMLDialogElement>('lookup')
   const keys = new Set<string>()
   let cockpit = false
   let sound = false
@@ -36,9 +39,17 @@ async function start() {
   })
   const hud = createHud(flight, finder.choose)
   function home() {
+    cancelAnimationFrame(frame)
+    releaseControls()
     finder.reset()
+    audio.enable(false)
+    clearTimeout(noticeTimer)
+    el('notice').classList.remove('show')
+    if (cockpit) view()
     flight.home()
-    notice('Home · Solar System')
+    game.hidden = true
+    menu.hidden = false
+    scene.render(0, false, true)
   }
   function view() {
     cockpit = !cockpit
@@ -56,30 +67,19 @@ async function start() {
     el('sound').setAttribute('aria-label', label)
     el('sound').title = label + ' (M)'
   }
-  function help() {
-    keys.clear()
-    finder.reset()
-    guide.showModal()
-  }
   el('home').onclick = home
   el('view').onclick = view
   el('sound').onclick = mute
-  el('help').onclick = help
   el('brake').onclick = () => flight.toggleStop()
-  guide.onclose = () => el("help").blur()
-  guide.onclick = e => {
-    const r = guide.getBoundingClientRect()
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) guide.close()
-  }
   // Keep Space bound to flight after a pointer interaction with a HUD button.
   document.addEventListener('click', e => {
     if (e.detail && e.target instanceof Element) e.target.closest('button')?.blur()
   })
 
   const movement = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']
-  finder.input.addEventListener('focus', () => keys.clear())
+  finder.input.addEventListener('focus', releaseControls)
   window.addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey || guide.open) return
+    if (game.hidden || lookup.open || e.metaKey || e.ctrlKey || e.altKey) return
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return
     if (movement.includes(e.code)) {
       keys.add(e.code)
@@ -88,13 +88,13 @@ async function start() {
     }
     if (e.repeat) return
     switch (e.code) {
-      case 'KeyJ': finder.jump(); break
+      case 'KeyJ': if (!flight.jump) finder.jump(); break
       case 'KeyC': view(); break
       case 'KeyM': mute(); break
       case 'Space': flight.toggleStop(); break
       case 'Home': home(); break
       case 'Escape': finder.reset(); break
-      case 'Slash': e.shiftKey ? help() : finder.input.focus(); break
+      case 'Slash': if (!flight.jump) finder.open(); break
       default: return
     }
     e.preventDefault()
@@ -119,7 +119,7 @@ async function start() {
   }
   for (const area of [canvas, el('stick')]) {
     area.onpointerdown = e => {
-      if (drag || e.button !== 0) return
+      if (game.hidden || lookup.open || drag || e.button !== 0) return
       const rect = area.getBoundingClientRect()
       const stick = area !== canvas
       drag = {
@@ -138,29 +138,61 @@ async function start() {
     boosting = true
   }
   boost.onlostpointercapture = () => { boosting = false }
-  window.addEventListener('blur', () => {
+  function releaseControls() {
     keys.clear()
     release()
     boosting = false
-  })
+  }
+  window.addEventListener('blur', releaseControls)
+
+  const swap = el('swap')
+  const touch = el('touch')
+  function setSwapped(swapped: boolean) {
+    touch.classList.toggle('swapped', swapped)
+    swap.setAttribute('aria-pressed', String(swapped))
+  }
+  const layoutKey = 'parsec-drift.stick-side'
+  try { setSwapped(localStorage.getItem(layoutKey) === 'right') } catch { /* Storage is optional. */ }
+  swap.onclick = () => {
+    releaseControls()
+    const swapped = !touch.classList.contains('swapped')
+    setSwapped(swapped)
+    try { localStorage.setItem(layoutKey, swapped ? 'right' : 'left') } catch { /* Use this layout for the session. */ }
+  }
 
   const held = (key: string, alternate: string) => Number(keys.has(key) || keys.has(alternate))
-  let last = performance.now()
+  let frame = 0, last = 0
   function animate(t: number) {
-    const dt = guide.open ? 0 : Math.max(0, Math.min(.08, (t - last)/1000))
+    frame = requestAnimationFrame(animate)
+    const dt = Math.max(0, Math.min(.08, (t - last)/1000))
     last = t
+    if (lookup.open) {
+      audio.update(0)
+      return
+    }
     const yaw = dx || held('KeyD','ArrowRight') - held('KeyA','ArrowLeft')
     const pitch = dy || held('KeyW','ArrowUp') - held('KeyS','ArrowDown')
-    const jumping = flight.jump
     flight.step(dt, yaw, pitch, boosting || !!held('ShiftLeft','ShiftRight'))
-    if (jumping && !flight.jump) notice('Arrived · ' + jumping.star.name)
-    const closest = scene.render(dt, cockpit)
-    hud(closest, scene.markers, cockpit)
+    scene.render(dt, cockpit)
+    hud(scene.markers, cockpit)
     audio.update(flight.power)
-    requestAnimationFrame(animate)
   }
-  animate(last)
+
+  // Home is a still composition. The simulation and input loop only run in flight.
+  window.addEventListener('resize', () => {
+    if (game.hidden) scene.render(0, false, true)
+  })
+  startButton.onclick = () => {
+    if (!game.hidden) return
+    menu.hidden = true
+    game.hidden = false
+    if (sound) audio.enable(true)
+    last = performance.now()
+    animate(last)
+  }
+  scene.render(0, false, true)
   el('loading').remove()
+  startButton.disabled = false
 }
 
 start().catch(error => {

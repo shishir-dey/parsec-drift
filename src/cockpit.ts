@@ -169,8 +169,6 @@ function instruments() {
   const ctx = canvas.getContext('2d')!
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
-  map.generateMipmaps = false
-  map.minFilter = THREE.LinearFilter
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(.712*.95,.257*.95),
     new THREE.MeshBasicMaterial({map,toneMapped:false}))
   screen.position.set(0,-.879*.95,-.95)
@@ -192,7 +190,7 @@ function instruments() {
   }
 
   let previous = -1
-  function draw(t: number, power: number, yaw: number, pitch: number) {
+  function draw(t: number, power: number, yaw: number, pitch: number, speed: number | null) {
     if (t - previous < 1/24) return
     previous = t
     ctx.fillStyle = '#06141e'
@@ -203,11 +201,11 @@ function instruments() {
     shade.addColorStop(1,'#06192936')
     ctx.fillStyle = shade
     ctx.fillRect(0,0,576,208)
-    line(muted,173,14,173,194)
-    line(muted,403,14,403,194)
+    line(muted,157,14,157,194)
+    line(muted,419,14,419,194)
     // Power dial
     ctx.save()
-    ctx.translate(88,107)
+    ctx.translate(78,107)
     const angle = Math.PI*.75
     const level = Math.min(1,.38*power)
     arc(muted,62,8,angle,angle+Math.PI*1.5)
@@ -222,30 +220,25 @@ function instruments() {
     line(gold,-8,0,51,0,5)
     arc(gold,7,6)
     ctx.restore()
-    // Attitude indicator
-    ctx.save()
-    ctx.translate(288,104)
-    arc(muted,91,3)
-    ctx.save()
-    ctx.rotate(-yaw*.52)
-    for (let i = 0; i < 36; i++) {
-      line(i%3 ? muted : cyan,86,0,i%3 ? 81 : 76,0)
-      ctx.rotate(Math.PI/18)
-    }
-    ctx.translate(0,pitch*24)
-    for (let i = -2; i <= 2; i++) {
-      const w = i ? 25 - Math.abs(i)*4 : 60
-      line(i ? muted : cyan,-w,i*18,w,i*18)
-    }
-    ctx.restore()
+    // Keep speed centered between the power dial and the three engine strips.
+    const reading = speed === null ? '—' : speed.toFixed(speed >= 10 ? 1 : 2)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#f5fbff'
+    ctx.font = '600 96px "Space Grotesk Variable", sans-serif'
+    ctx.fillText(reading,288,108,236)
+    ctx.fillStyle = gold
+    ctx.font = '52px "IBM Plex Mono", monospace'
+    ctx.fillText('pc/s',288,166)
+    // Pitch and bank cues flank the unit label.
     for (const s of [-1,1]) {
-      line(gold,47*s,6,16*s,6,6)
-      line(gold,16*s,6,0,-5,6)
+      const x = 288+s*92
+      const y = 151 + pitch*12 - s*yaw*14
+      line(muted,x-18,151,x+18,151,4)
+      line(cyan,x-18,y+yaw*5,x+18,y-yaw*5,6)
     }
-    ctx.restore()
     // Individual engine indicators
     for (let i = 0; i < 3; i++) {
-      const x = 450 + i*40
+      const x = 458 + i*40
       const active = Math.round(level * (14 + .55*Math.sin(t*4+i*2)))
       for (let j = 0; j < 14; j++)
         line(j < active ? (j < 8 ? cyan : gold) : muted,x-10,166-j*10,x+10,166-j*10,6)
@@ -268,7 +261,7 @@ export function createCockpit() {
   panel.add(shell.mesh(map),gauges.screen)
   panel.matrixAutoUpdate = false
   group.add(dashboard.mesh(map),panel)
-  function update(time: number, power: number, yaw: number, pitch: number, aspect: number, fovDegrees: number) {
+  function update(time: number, power: number, yaw: number, pitch: number, aspect: number, fovDegrees: number, speed: number | null) {
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(fovDegrees/2))
     group.scale.set(aspect*halfHeight,halfHeight,1)
     group.position.set(-.014*yaw*halfHeight,.009*pitch*halfHeight + .0013*Math.sin(time*1.7),0)
@@ -281,7 +274,7 @@ export function createCockpit() {
       0,0,0,1,
     )
     panel.matrixWorldNeedsUpdate = true
-    gauges.draw(time,power,yaw,pitch)
+    gauges.draw(time,power,yaw,pitch,speed)
   }
   return {group,update}
 }

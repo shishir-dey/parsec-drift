@@ -6,8 +6,8 @@ export function el<T extends HTMLElement = HTMLElement>(id: string): T {
 
 export function createFinder(catalogue: Star[], travel: (star: Located) => void) {
   const input = el<HTMLInputElement>('search')
-  const lookup = el('lookup')
-  const menu = el('dropdown')
+  const lookup = el<HTMLDialogElement>('lookup')
+  const trigger = el('openSearch')
   const results = el('results')
   const target = el('target')
   let selected: Star | null = null
@@ -15,15 +15,46 @@ export function createFinder(catalogue: Star[], travel: (star: Located) => void)
     .map(name => catalogue.find(s => s.name === name)!)
   let items: Star[] = []
   let cursor = -1
+  let closing = false
+
+  // A search takes one same-document history entry. Back leaves the flight
+  // intact. Explicit dismissal and selection also consume this entry.
+  function open() {
+    if (lookup.open) return
+    selected = null
+    target.hidden = true
+    if (!history.state?.parsecSearch) history.pushState({ parsecSearch: true }, '')
+    lookup.showModal()
+    input.setAttribute('aria-expanded', 'true')
+    input.focus({ preventScroll: true })
+    populate()
+  }
 
   function close() {
-    menu.hidden = true
-    lookup.classList.remove('expanded')
+    if (!lookup.open) return
+    lookup.close()
     input.setAttribute('aria-expanded', 'false')
     input.removeAttribute('aria-activedescendant')
-    input.blur()
     input.value = ''
+    if (!closing && history.state?.parsecSearch) {
+      closing = true
+      history.back()
+    }
   }
+
+  window.addEventListener('popstate', event => {
+    if (event.state?.parsecSearch) {
+      // Forward can restore the dialog, but never start a flight from Home.
+      if (trigger.getClientRects().length) open()
+      else history.replaceState(null, '')
+    } else if (closing && lookup.open) {
+      // Opening again before the previous history.back() finished.
+      history.pushState({ parsecSearch: true }, '')
+    } else {
+      close()
+    }
+    closing = false
+  })
 
   function reset() {
     selected = null
@@ -97,13 +128,16 @@ export function createFinder(catalogue: Star[], travel: (star: Located) => void)
         'Select a star for details' + (matchMedia('(pointer: coarse)').matches ? '' : '  ·  Enter to select, J to jump')
   }
 
-  input.onfocus = () => {
-    selected = null
-    target.hidden = true
-    menu.hidden = false
-    lookup.classList.add('expanded')
-    input.setAttribute('aria-expanded', 'true')
-    populate()
+  trigger.onclick = open
+  lookup.oncancel = event => {
+    event.preventDefault()
+    close()
+  }
+  lookup.onclick = event => {
+    if (event.target !== lookup) return
+    const rect = lookup.getBoundingClientRect()
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) close()
   }
   input.oninput = populate
   input.onkeydown = e => {
@@ -116,23 +150,18 @@ export function createFinder(catalogue: Star[], travel: (star: Located) => void)
       e.preventDefault()
       choose(items[cursor])
     } else if (e.code === 'KeyJ' && items[cursor] && input.value.length > 1 &&
-      !search(items, input.value + e.key).length) {
+      !search(catalogue, input.value + e.key).length) {
       e.preventDefault()
       choose(items[cursor])
       jump()
-    } else if (e.key === 'Escape' || e.key === 'Tab') {
-      close()
     }
   }
   el('clear').onclick = reset
   el('dismiss').onclick = reset
   el('jump').onclick = jump
-  document.addEventListener('pointerdown', e => {
-    if (!menu.hidden && !lookup.contains(e.target as Node)) close()
-  })
   const size = () => document.documentElement.style.setProperty('--available', (visualViewport?.height ?? innerHeight) + 'px')
   visualViewport?.addEventListener('resize', size)
   size()
 
-  return { input, reset, choose, jump: () => selected ? jump() : input.focus() }
+  return { input, reset, choose, open, jump: () => selected ? jump() : open() }
 }

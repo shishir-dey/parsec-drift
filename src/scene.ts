@@ -47,22 +47,24 @@ export async function sceneFor(canvas: HTMLCanvasElement, flight: Flight, stars:
   const pose = new Quaternion()
   const lean = new Euler(0, 0, 0, 'YXZ')
   let orbiting = false
-  function render(dt: number, cockpit: boolean) {
+  function render(dt: number, cockpit: boolean, menu = false) {
     time += dt
     rig.visible = !cockpit
-    boost = MathUtils.damp(boost, Math.max(0, flight.power - 1), 5, dt)
+    boost = menu ? 0 : MathUtils.damp(boost, Math.max(0, flight.power - 1), 5, dt)
     const warp = flight.warp
     camera.fov = 58 + boost * 5 + warp * 10
     cabin.group.visible = cockpit
-    if (cockpit) cabin.update(time, flight.power, flight.yaw, flight.pitch, camera.aspect, camera.fov)
+    if (cockpit) cabin.update(time, flight.power, flight.yaw, flight.pitch, camera.aspect, camera.fov,
+      flight.jump ? null : flight.speed)
     camera.updateProjectionMatrix()
     camera.quaternion.copy(flight.attitude)
     const portrait = camera.aspect < 1
-    const pitchOffset = (portrait ? .22 : .144) / camera.projectionMatrix.elements[5]
+    const pitchOffset = (menu ? -.16 : .1) / camera.projectionMatrix.elements[5]
     camera.rotateX(cockpit ? 0 : -Math.atan(pitchOffset))
     camera.rotateZ(-flight.yaw * .095)
-    const distance = 13.8 + Math.max(0, 1.2 / camera.aspect - 1) * 5
-    rig.position.set(.12 * flight.yaw, -distance * (portrait ? .055 : .125) + Math.sin(time * .98) * .04, -distance)
+    const distance = 21 + Math.max(0, 1 / camera.aspect - 1) * 11
+    const height = menu ? .247 : portrait ? .115 : .15
+    rig.position.set(.12 * flight.yaw, -distance * height + Math.sin(time * .98) * .04, -distance)
     rig.rotation.set(.305, 0, 0)
     if (flight.stopped && !cockpit) {
       // In a stationary orbit the player can inspect the hull from every side.
@@ -76,11 +78,11 @@ export async function sceneFor(canvas: HTMLCanvasElement, flight: Flight, stars:
         -.24 * flight.yaw + .014 * Math.sin(time * .63),
         -.47 * flight.yaw + .017 * Math.sin(time * .77)))
     }
-    ship.group.quaternion.slerp(pose, 1 - Math.exp(-12 * dt))
+    if (menu) ship.group.rotation.set(.04, -.48, .07, 'YXZ')
+    else ship.group.quaternion.slerp(pose, dt === 0 ? 1 : 1 - Math.exp(-12 * dt))
     ship.update(time, flight.power)
-    const closest = sky.update(camera, dt)
+    sky.update(camera, dt)
     renderer.render(scene, camera)
-    return closest
   }
   return { render, markers: sky.markers }
 }

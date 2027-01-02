@@ -1,13 +1,14 @@
 # Parsec Drift
 
-[Fly the Marigold](https://shishir-dey.github.io/parsec-drift/) through the Milky Way. The freighter cruises continuously. There’s no score, destination or time limit.
+[Fly the Marigold](https://shishir-dey.github.io/parsec-drift/) through the Milky Way. Press **Start** to begin cruising from the Sun. **Home** ends the flight and returns to the title screen.
 
 ## Flying
 
-- Steer with **WASD**, **arrows**, a drag across the sky or the touch joystick. Hold **Shift** or **Boost** to accelerate.
+- Steer with **WASD**, **arrows**, a drag across the sky or the touch joystick. Hold **Shift** or **Boost** to accelerate. On touchscreens, the two-arrow button swaps the joystick and throttle sides. The browser remembers your choice.
 - **Space** or the pause button stops and resumes flight. Turn while stopped to circle the ship in chase view or look around in the cockpit.
-- Press **/** to search by name or identifier, such as **HR 2491**. Choose a result or label, then press **J** or tap **Jump**. You’ll arrive just before a flyby. **Home** returns to the Sun.
-- **C** switches cameras. **M** enables or mutes the original Web Audio music and engine hum. Sound starts off. Open **?** for the guide.
+- Use the magnifier or **/** to search by name or ID, such as **HR 2491**. The flight pauses while you search. Close search with **Back**, **Escape** or the close button.
+- Choose a result or star label, then press **J** or tap **Jump**. Stars within one parsec show their details beside them. Distances are measured from the Sun. Smaller visual magnitudes mean brighter stars.
+- **C** switches between chase view and the cockpit, where the dashboard shows speed in pc/s. **M** enables or mutes the original Web Audio music and engine hum. Sound starts off.
 
 ## Development
 

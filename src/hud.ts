@@ -1,116 +1,109 @@
-import { distance, type Located, type Star } from './catalogue.ts'
+import { distance, type Star } from './catalogue.ts'
 import type { Flight } from './flight.ts'
 import type { Marker } from './sky.ts'
 import { el } from './finder.ts'
 
-// Draw a decorative spectral-type portrait once when the nearby star changes.
-function portrait(star: Star) {
-  const ctx = el<HTMLCanvasElement>('orb').getContext('2d')!
-  const hue = star.color
-  const edge = hue === '#ffdb87' ? '#ff912c' : hue
-  ctx.clearRect(0, 0, 192, 192)
-  ctx.save()
-  const glow = ctx.createRadialGradient(96,96,56,96,96,96)
-  glow.addColorStop(0, hue)
-  glow.addColorStop(.12, edge + '70')
-  glow.addColorStop(.46, edge + '30')
-  glow.addColorStop(1, edge + '00')
-  ctx.fillStyle = glow
-  ctx.fillRect(0,0,192,192)
-  const surface = ctx.createRadialGradient(85,82,1,96,96,60)
-  surface.addColorStop(0, '#fffce3')
-  surface.addColorStop(.43, hue)
-  surface.addColorStop(.92, edge)
-  surface.addColorStop(1, '#fff8da')
-  ctx.beginPath()
-  ctx.arc(96,96,60,0,Math.PI*2)
-  ctx.fillStyle = surface
-  ctx.fill()
-  ctx.clip()
-  for (let i = 0; i < 6000; i++) {
-    const size = Math.random() ** 3 * 5 + 1
-    ctx.fillStyle = Math.random() < .38 ? '#3b0d031b' : '#fffee644'
-    ctx.fillRect(36 + Math.random()*120,36 + Math.random()*120,size,size * .75)
+function makeLabel(choose: (star: Star) => void) {
+  const anchor = document.createElement('div')
+  anchor.className = 'anchor'
+  const line = document.createElement('i')
+  const button = document.createElement('button')
+  button.className = 'marker'
+  const name = document.createElement('strong')
+  const region = document.createElement('span')
+  const spectrum = document.createElement('span')
+  const range = document.createElement('span')
+  button.append(name, region, spectrum, range)
+  anchor.append(line, button)
+  el('labels').append(anchor)
+
+  let current: Star | null = null
+  button.onclick = () => { if (current) choose(current) }
+  // Reserve the star, line and label together so another name can't cover them.
+  const bounds = { left: 0, top: 0, right: 0, bottom: 0 }
+  function show(m: Marker, close: boolean, x: number, y: number, width: number, height: number) {
+    if (current !== m.star) {
+      const star = current = m.star
+      name.textContent = star.name
+      region.textContent = star.constellation
+      spectrum.textContent = [star.type, star.mag == null ? 'Magnitude unknown' : star.mag.toFixed(2) + ' mag'].join('  ·  ')
+      range.textContent = distance(star.pc) + ' from Sun'
+      button.title = distance(star.pc) + ' from Sun'
+      anchor.style.setProperty('--star', star.color)
+    }
+    anchor.hidden = false
+    anchor.classList.toggle('close', close)
+    anchor.style.transform = 'translate3d(' + m.x + 'px,' + m.y + 'px,0)'
+    const dx = x - m.x, dy = y - m.y
+    const end = dx < 0 ? Math.min(0, dx + width) : dx
+    const lineY = Math.abs(end) < 1 ? dy - Math.sign(dy) * height / 2 : dy
+    line.style.width = Math.hypot(end, lineY) + 'px'
+    line.style.transform = 'rotate(' + Math.atan2(lineY,end) + 'rad)'
+    button.style.transform = 'translate(' + dx + 'px,' + dy + 'px) translateY(-50%)'
+    bounds.left = Math.min(x,m.x)
+    bounds.top = Math.min(y-height/2,m.y)
+    bounds.right = Math.max(x+width,m.x)
+    bounds.bottom = Math.max(y+height/2,m.y)
   }
-  ctx.restore()
+  return { anchor, bounds, show }
 }
 
 export function createHud(flight: Flight, choose: (s: Star) => void) {
-  const labels = el('labels')
-  const pool = Array.from({ length: 5 }, () => {
-    const button = document.createElement('button')
-    button.className = 'marker'
-    labels.append(button)
-    const item = { button, marker: null as Marker | null }
-    button.onclick = () => { if (item.marker) choose(item.marker.star) }
-    return item
-  })
-  let previous: Star | null = null
-  function updateNearby(s: Located) {
-    if (s !== previous) {
-      previous = s
-      portrait(s)
-      el('starName').textContent = s.name
-      el('region').textContent = s.constellation
-      el('spectral').textContent = s.type
-      el('magnitude').textContent = s.mag == null ? 'Magnitude unknown' : s.mag.toFixed(2) + ' mag'
+  const pool = Array.from({ length: 4 }, () => makeLabel(choose))
+  const brake = el('brake')
+  const search = el<HTMLButtonElement>('openSearch')
+  const target = el('target')
+  let stopped = false
+  return function update(markers: Marker[], cockpit: boolean) {
+    if (stopped !== flight.stopped) {
+      stopped = flight.stopped
+      brake.setAttribute('aria-label', stopped ? 'Resume' : 'Stop')
+      brake.setAttribute('aria-pressed', String(stopped))
     }
-    const range = s.pc === 0 ? distance(flight.position.length()) + ' away' : distance(s.pc) + ' from Sun'
-    if (el('range').textContent !== range) el('range').textContent = range
-  }
-  function drawMarkers(markers: Marker[], cockpit: boolean) {
+    if (search.disabled !== !!flight.jump) search.disabled = !!flight.jump
     const w = innerWidth, h = innerHeight
-    const portrait = w < h
-    const short = h <= 640 && !portrait
-    const limit = w < 800 ? 3 : 5
-    const notice = el("notice").classList.contains("show")
+    const compact = w < 680 || h < 520
+    const limit = compact ? 3 : pool.length
     let total = 0
     markers.sort((a,b) => a.rank - b.rank)
     for (const m of markers) {
       if (total >= limit || flight.jump) break
       const { x, y, star } = m
-      const edge = 28 + star.name.length * 8
-      if (notice && y < Math.max(210,h*.21+60) && Math.abs(x-w*.5) < 170) continue
-      if (x < 25 || x + edge > w - 20 || y < (w <= 800 && !short ? 160 : short ? 90 : 128)) continue
-      if (y > h * (portrait ? .62 : .8) || (short && x > w - 215 && y < 190)) continue
-      if (!cockpit && y > h*.42 && x + edge > w*.5 - h*.24 && x < w*.5 + h*.24) continue
-      if (cockpit && (x < w*.125 || x > w*.82 || y > h*.72)) continue
-      if (Math.abs(x - w*.5) < 55 && Math.abs(y - h*(cockpit ? .5 : .43)) < 48) continue
-      if (!el('target').hidden && y < 205 && Math.abs(x - w*.5) < 300) continue
-      if (pool.slice(0, total).some(({marker}) => marker && Math.abs(marker.x-x) < Math.min(225,w*.34) && Math.abs(marker.y-y) < h*.17)) continue
-      const item = pool[total++]
-      item.marker = m
-      const button = item.button
-      button.hidden = false
-      if (button.textContent !== star.name) {
-        button.textContent = star.name
-        button.title = distance(star.pc) + ' from Sun'
+      const close = m.distance < 1
+      const width = close ? (compact ? 178 : 204) : 16 + star.name.length * 8
+      const height = close ? 98 : 30
+      const gap = close ? Math.max(42, Math.min(80, m.size * .095)) : 22
+      const left = x + gap + width < w - 10
+        ? x + gap : Math.max(10, x - gap - width)
+      let mid = y - (close ? 52 : 20)
+      if (close) {
+        // Keep the details attached to the star even at the edges of the glass.
+        const min = left + width > w - 275 ? 124 : 64
+        mid = Math.max(min, Math.min(h - (cockpit || compact ? 148 : 64), mid))
+        if (left < x && left + width > x) mid = y > min + 85 ? y - 85 : y + 85
+      } else {
+        if (x < 18 || x > w - 18 || mid < 40 || left + width > w - 10) continue
+        if (mid < 98 && left + width > w - 300) continue
+        if (y > h * (compact ? .74 : .91)) continue
+        if (!cockpit && y > h*.49 && y < h*.79 && left + width > w*.5 - h*.15 && left < w*.5 + h*.15) continue
+        if (cockpit && (x < w*.12 || left + width > w*.88 || y > h*.74)) continue
+        if (Math.abs(x - w*.5) < 45 && Math.abs(y - h*(cockpit ? .5 : .45)) < 42) continue
       }
-      button.style.transform = 'translate3d(' + (x+21) + 'px,' + (y-34) + 'px,0)'
+      if (!target.hidden && mid < 195 && Math.abs(x-w*.5) < 320) continue
+      // A pair like Sirius A/B shares almost the same sightline. Prefer the
+      // jump target, then the nearer component, without stacking their labels.
+      const pad = close ? 14 : Math.min(w*.07, 70)
+      let blocked = false
+      for (let i = 0; i < total; i++) {
+        const box = pool[i].bounds
+        if (Math.min(x,left) < box.right+pad && Math.max(x,left+width) > box.left-pad &&
+            Math.min(y,mid-height/2) < box.bottom+40 && Math.max(y,mid+height/2) > box.top-40) {
+          blocked = true
+          break
+        }
+      }
+      if (!blocked) pool[total++].show(m, close, left, mid, width, height)
     }
-    for (; total < pool.length; total++) pool[total].button.hidden = true
-  }
-
-  const mode = el('mode'), speed = el('speed'), fill = el('thrust').firstElementChild as HTMLElement
-  return function update(closest: Located, markers: Marker[], cockpit: boolean) {
-    drawMarkers(markers, cockpit)
-    const state = flight.jump ? 'Jumping' : flight.stopped ? 'Stopped' : flight.power > 1.25 ? 'Boost' : 'Cruise'
-    if (mode.textContent !== state) {
-      mode.textContent = state
-      const text = flight.stopped ? 'Resume' : 'Stop'
-      el('stopLabel').textContent = text
-      el('brake').setAttribute('aria-label', text)
-      el('brake').setAttribute('aria-pressed', String(flight.stopped))
-    }
-    const reading = flight.jump ? '—' : flight.speed.toFixed(flight.speed >= 10 ? 1 : 2)
-    if (speed.textContent !== reading) speed.textContent = reading
-    fill.style.transform = 'scaleX(' + Math.min(1, flight.power ** 1.54 * .32) + ')'
-    el('near').hidden = !!flight.jump
-    if (!flight.jump) {
-      const star = flight.arrival ?? closest
-      const caption = star === closest ? 'Nearest star' : 'Arrival star'
-      if (el('nearTitle').textContent !== caption) el('nearTitle').textContent = caption
-      updateNearby(star)
-    }
+    for (; total < pool.length; total++) pool[total].anchor.hidden = true
   }
 }

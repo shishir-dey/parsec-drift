@@ -77,17 +77,11 @@ export function createSky(scene: Scene, flight: Flight, stars: Located[], textur
     const focal = innerHeight * camera.projectionMatrix.elements[5] * .5
     const center = innerHeight * .5
     const halfWidth = innerWidth * .5
-    let closest = stars[0]
-    let minimum = Infinity
     let count = 0
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i]
       rel.subVectors(s.position, flight.position)
       const distance = rel.length()
-      if (distance < minimum) {
-        minimum = distance
-        closest = s
-      }
       const size = Math.min(1100, (base[i] + 51 / (distance + .078) + 52 / (distance * distance + .02)) * Math.min(1, 4000 / distance))
       radii.setX(i, distance > 1e-6 ? size : 0)
       rel.multiplyScalar(200 / Math.max(1e-6, distance))
@@ -97,21 +91,20 @@ export function createSky(scene: Scene, flight: Flight, stars: Located[], textur
       if (rel.z > -1) continue
       const x = halfWidth - focal * rel.x / rel.z
       const y = center + focal * rel.y / rel.z
-      if (x < 16 || x > innerWidth - 16 || y < 45 || y > innerHeight - 50) continue
+      if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) continue
       const m = markers[count] ??= { star: s, x, y, distance, size, rank: 0 }
       m.star = s
       m.x = x
       m.y = y
       m.distance = distance
       m.size = size
-      m.rank = distance < .6 ? -8 : (s.mag ?? 8) + Math.log1p(distance) * .62
+      m.rank = distance < 1 ? -8 + distance : (s.mag ?? 8) + Math.log1p(distance) * .62
       if (s === flight.arrival) m.rank -= 30
       count++
     }
     markers.length = count
     centers.needsUpdate = radii.needsUpdate = true
     dust(camera, flight, dt)
-    return closest
   }
   return { update, markers }
 }
