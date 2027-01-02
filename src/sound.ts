@@ -1,24 +1,43 @@
-// Open voicings share notes so the tails of consecutive chords can overlap.
+// Leave A3 (220 Hz) to the binaural pair. A separate A3 in the pad
+// would beat against each ear's tone before the two channels are heard.
 const chords = [
   [45, 52, 59, 64],
-  [50, 54, 57, 64],
-  [47, 54, 57, 62],
+  [50, 54, 61, 64],
+  [47, 54, 59, 62],
   [40, 52, 59, 62],
 ]
+
+function binaural(ctx: AudioContext, master: GainNode) {
+  // The two sine waves stay separate, bypassing the pad's stereo echoes.
+  // Neither flight power nor chord changes retune them or restart their phases.
+  const pair = ctx.createChannelMerger(2)
+  const level = ctx.createGain()
+  level.gain.value = .019
+  pair.connect(level).connect(master)
+  const start = ctx.currentTime
+  for (const [channel, hz] of [217, 223].entries()) {
+    const tone = ctx.createOscillator()
+    tone.type = 'sine'
+    tone.frequency.value = hz
+    tone.connect(pair, 0, channel)
+    tone.start(start)
+  }
+}
 
 function synth(ctx: AudioContext) {
   const master = ctx.createGain()
   master.gain.value = 0
   master.connect(ctx.destination)
+  binaural(ctx, master)
 
-  const pad = ctx.createPeriodicWave(new Float32Array(5), new Float32Array([0, 1, .21, .08, .03]))
+  const pad = ctx.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, .12, .035]))
   const music = ctx.createGain()
   music.connect(master)
   for (const side of [-1, 1]) {
     const delay = ctx.createDelay(2)
     delay.delayTime.value = side < 0 ? .81 : 1.19
     const echo = ctx.createGain()
-    echo.gain.value = .28
+    echo.gain.value = .21
     const pan = ctx.createStereoPanner()
     pan.pan.value = side * .85
     music.connect(delay).connect(echo).connect(pan).connect(master)
@@ -27,7 +46,8 @@ function synth(ctx: AudioContext) {
 
   function note(key: number, start: number, attack: number, tail: number, level: number, side: number) {
     const voice = ctx.createOscillator()
-    voice.setPeriodicWave(pad)
+    // Keep A2 a pure sine so its second harmonic doesn't add a 220 Hz tone.
+    if (key !== 45) voice.setPeriodicWave(pad)
     voice.frequency.value = 440 * 2 ** ((key - 69) / 12)
     const envelope = ctx.createGain()
     const pan = ctx.createStereoPanner()
@@ -75,29 +95,31 @@ function synth(ctx: AudioContext) {
     const t = ctx.currentTime
     if (Math.abs(lastPower - power) > .005) {
       lastPower = power
-      const pitch = 38 + power * 17 + Math.max(0, power - 1) * 10
+      // A jump can reach power 3. Let it swell just beyond normal boost.
+      const thrust = Math.min(power, 2.2)
+      const pitch = 46 + thrust * 9
       for (const { osc, offset } of motors) {
-        osc.frequency.setTargetAtTime(pitch + offset, t, .28)
+        osc.frequency.setTargetAtTime(pitch + offset, t, .7)
       }
-      engine.gain.setTargetAtTime(.009 + power * .014, t, .2)
-      filter.frequency.setTargetAtTime(170 + power ** 2 * 170, t, .28)
-      wind.gain.setTargetAtTime(.02 + power * .047, t, .19)
+      engine.gain.setTargetAtTime(.007 + thrust * .006, t, .8)
+      filter.frequency.setTargetAtTime(150 + thrust * 100, t, .8)
+      wind.gain.setTargetAtTime(.014 + thrust * .014, t, .7)
     }
     if (t < nextChord) return
     const keys = chords[chord]
     keys.forEach((key, i) => {
-      note(key, t + i * Math.random(), 2.5 + Math.random() * 2, 14, .055 - i * .007, (i - 1.5) * .36)
+      note(key, t + i * Math.random(), 4 + Math.random() * 2, 18, .037 - i * .005, (i - 1.5) * .28)
     })
-    const bell = keys[2 + Math.floor(Math.random() * 2)] + 12
-    note(bell, t + 4 + Math.random() * 6, .15, 6, .018, Math.random() - .5)
-    nextChord = t + 10 + Math.random() * 4
+    // Let the upper tone emerge gradually between chords.
+    note(keys[2] + 12, t + 5 + Math.random() * 3, 3.5, 9, .006, Math.random() * .6 - .3)
+    nextChord = t + 12 + Math.random() * 4
     chord = (chord + (Math.random() < .75 ? 1 : 3)) % chords.length
   }
 
   function jump() {
-    for (const [i, key] of [57, 64, 71, 76].entries()) {
-      note(key, ctx.currentTime + i * .14, .52, 3, .05 - i * .008, i * .48 - .72)
-    }
+    const t = ctx.currentTime
+    note(52, t, 1.4, 5, .011, -.2)
+    note(59, t + .2, 1.6, 6, .008, .2)
   }
   return { ctx, master, update, jump }
 }
@@ -130,13 +152,13 @@ export class Soundscape {
     const { ctx, master } = this.audio
     window.clearTimeout(this.sleepTimer)
     const audible = this.enabled && !document.hidden
-    master.gain.setTargetAtTime(audible ? .85 : 0, ctx.currentTime, audible ? .12 : .01)
+    // Approach the new level from the current one, even if the user toggles
+    // again mid-fade. Give the fade-out time to finish before suspending.
+    master.gain.setTargetAtTime(audible ? .78 : 0, ctx.currentTime, audible ? .95 : .05)
     if (audible) {
       void ctx.resume().catch(() => {})
-    } else if (document.hidden) {
-      void ctx.suspend().catch(() => {})
     } else {
-      this.sleepTimer = window.setTimeout(() => void ctx.suspend().catch(() => {}), 80)
+      this.sleepTimer = window.setTimeout(() => void ctx.suspend().catch(() => {}), 500)
     }
   }
 

@@ -10,7 +10,8 @@
 - Use the upper-left magnifier or **/** to search by name or ID, such as **HR 2491**. The flight pauses while you search. Close search with **Back**, **Escape** or the close button.
 - Choose a result or star label, then press **J** or tap **Jump**. Every label includes the constellation, spectral type, visual magnitude and distance from the Sun. Smaller visual magnitudes mean brighter stars.
 - Select **Details** beside **Jump** to pause and read about the star. Back, Escape or the close button returns to the same selection. Details also work for stars without a known position.
-- **C** switches between chase view and the cockpit, where the dashboard shows speed in pc/s. **M** enables or mutes the original Web Audio music and engine hum. Sound starts off.
+- **C** switches between chase view and the cockpit, where the dashboard shows speed in pc/s.
+- **M** or the speaker button turns sound on and off. Sound starts off and fades in gradually. Use stereo headphones to hear the quiet 6 Hz binaural beat under the music and engine hum. Web Audio sends 217 Hz to the left ear and 223 Hz to the right. These tones stay steady through boosts and jumps.
 
 ## Development
 
