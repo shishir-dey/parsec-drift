@@ -5,6 +5,7 @@ import { sceneFor } from './scene.ts'
 import { createFinder, el } from './finder.ts'
 import { createHud } from './hud.ts'
 import { Soundscape } from './sound.ts'
+import { setupFullscreen } from './fullscreen.ts'
 
 async function start() {
   const flight = new Flight()
@@ -31,6 +32,7 @@ async function start() {
     noticeTimer = window.setTimeout(() => box.classList.remove('show'), duration)
   }
 
+  setupFullscreen(notice)
   const finder = createFinder(catalogue, star => {
     if (flight.jump) return
     flight.travel(star)

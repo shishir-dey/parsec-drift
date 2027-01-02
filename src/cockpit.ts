@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 type Point = [x: number, y: number, depth: number]
 type Profile = [x: number, y: number, depth: number, paint: number]
 const shadow = 0x070a10, rubber = 0x10151e, black = 0x161c27, iron = 0x272f3c
-const steel = 0x495263, rim = 0x8896a7, amber = 0xcc782a, brass = 0x79421a
+const steel = 0x495263, rim = 0x8896a7, brass = 0x79421a
 const warm = 0xffbe52, cool = 0x8beaf7
 
 /** Project cross sections through a unit viewing frustum. Refit the frustum on FOV changes. */
@@ -77,39 +77,7 @@ function enamel() {
   return map
 }
 
-function canopy(cabin: Cabin, s: number) {
-  // The pillars kick outward above the side glass, leaving the header unobstructed.
-  const points: Point[] = [[.91,-.85,1.27],[.78,-.03,1.86],[.753,.27,1.94],[.795,.42,1.9],[1.1,.805,1.45]]
-  const path = points.map(([x,y,z]): Point => [x*s,y,z])
-  const profile: Profile[] = [
-    [0,0,0,steel],[.003,0,-.01,black],[.012,0,-.02,shadow],[.019,0,-.021,rim],
-    [.021,0,-.026,iron],[.027,0,-.041,black],[.059,0,-.041,shadow],[.064,0,-.02,steel],
-    [.066,0,-.022,rubber],[.079,0,-.02,shadow],[.082,0,0,shadow],
-  ]
-  for (const point of profile) point[0] *= s
-  cabin.sweep(path,profile)
-  // Amber handholds, bolted joints, and a row of status lamps.
-  const at = (segment: number, t: number): Point => {
-    const [x,y,z] = path[segment], [u,v,w] = path[segment+1]
-    return [x+t*(u-x),y+t*(v-y),1/((1-t)/z+t/w)]
-  }
-  for (const [seg,start,end] of [[0,.5,.82],[2,.06,.34],[3,.32,.74]]) {
-    cabin.sweep([at(seg,start),at(seg,end)],[
-      [.027*s,0,-.05,brass],[.031*s,0,-.055,amber],[.04*s,0,-.055,brass],[.046*s,0,-.05,shadow],
-    ])
-  }
-  for (const [seg,t] of [[0,.39],[0,.885],[1,.73],[2,.62],[3,.21]]) {
-    const [x,y,z] = at(seg,t)
-    cabin.fastener(x+s*.043,y,z-.079,.0085,1.62)
-  }
-  for (let i = 0; i < 4; i++) {
-    const [x,y,z] = at(1,.06+i*.13)
-    const lit = s < 0 ? 0x523622 : 0x1b3a4a
-    cabin.tile(shadow,x+s*.043,y,z-.063,.021,.033)
-    cabin.tile(i === 2 ? rubber : lit,x+s*.043,y,z-.067,.016,.026)
-    cabin.tile(i===2 ? iron : s < 0 ? warm : cool,x+s*.043,y,z-.071,.009,.017)
-  }
-
+function lowerDashboard(cabin: Cabin, s: number) {
   const base: Point[] = [[0,-.8,1.55],[s*.34,-.755,1.5],[s*.66,-.673,1.42],[s*1.12,-.424,1.1]]
   cabin.sweep(base,[
     [0,0,0,rim],[0,-.006,-.01,iron],[0,-.027,-.025,shadow],[0,-.038,-.035,steel],
@@ -254,8 +222,8 @@ export function createCockpit() {
   const panel = new THREE.Group()
   const dashboard = new Cabin(), shell = new Cabin()
   const map = enamel()
-  canopy(dashboard,-1)
-  canopy(dashboard,1)
+  lowerDashboard(dashboard,-1)
+  lowerDashboard(dashboard,1)
   consoleShell(shell)
   const gauges = instruments()
   panel.add(shell.mesh(map),gauges.screen)

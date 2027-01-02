@@ -3,6 +3,12 @@ import type { Flight } from './flight.ts'
 import type { Marker } from './sky.ts'
 import { el } from './finder.ts'
 
+type Rect = { left: number, top: number, right: number, bottom: number }
+function overlaps(a: Rect, b: Rect, gap = 0) {
+  return a.left < b.right + gap && a.right > b.left - gap &&
+    a.top < b.bottom + gap && a.bottom > b.top - gap
+}
+
 function makeLabel(choose: (star: Star) => void) {
   const anchor = document.createElement('div')
   anchor.className = 'anchor'
@@ -19,31 +25,28 @@ function makeLabel(choose: (star: Star) => void) {
 
   let current: Star | null = null
   button.onclick = () => { if (current) choose(current) }
-  // Reserve the star, line and label together so another name can't cover them.
   const bounds = { left: 0, top: 0, right: 0, bottom: 0 }
-  function show(m: Marker, close: boolean, x: number, y: number, width: number, height: number) {
+  function show(m: Marker, card: Rect) {
     if (current !== m.star) {
       const star = current = m.star
       name.textContent = star.name
       region.textContent = star.constellation
-      spectrum.textContent = [star.type, star.mag == null ? 'Magnitude unknown' : star.mag.toFixed(2) + ' mag'].join('  ·  ')
+      spectrum.textContent = [star.type, star.mag == null ? 'Magnitude unknown' : star.mag.toFixed(2) + ' mag'].join(' · ')
       range.textContent = distance(star.pc) + ' from Sun'
-      button.title = distance(star.pc) + ' from Sun'
       anchor.style.setProperty('--star', star.color)
     }
     anchor.hidden = false
-    anchor.classList.toggle('close', close)
     anchor.style.transform = 'translate3d(' + m.x + 'px,' + m.y + 'px,0)'
-    const dx = x - m.x, dy = y - m.y
-    const end = dx < 0 ? Math.min(0, dx + width) : dx
-    const lineY = Math.abs(end) < 1 ? dy - Math.sign(dy) * height / 2 : dy
-    line.style.width = Math.hypot(end, lineY) + 'px'
-    line.style.transform = 'rotate(' + Math.atan2(lineY,end) + 'rad)'
+    const dx = card.left - m.x
+    const dy = (card.top + card.bottom) / 2 - m.y
+    const end = dx < 0 ? Math.min(0, card.right - m.x) : dx
+    line.style.width = Math.hypot(end,dy) + 'px'
+    line.style.transform = 'rotate(' + Math.atan2(dy,end) + 'rad)'
     button.style.transform = 'translate(' + dx + 'px,' + dy + 'px) translateY(-50%)'
-    bounds.left = Math.min(x,m.x)
-    bounds.top = Math.min(y-height/2,m.y)
-    bounds.right = Math.max(x+width,m.x)
-    bounds.bottom = Math.max(y+height/2,m.y)
+    bounds.left = Math.min(card.left,m.x)
+    bounds.top = Math.min(card.top,m.y)
+    bounds.right = Math.max(card.right,m.x)
+    bounds.bottom = Math.max(card.bottom,m.y)
   }
   return { anchor, bounds, show }
 }
@@ -53,6 +56,7 @@ export function createHud(flight: Flight, choose: (s: Star) => void) {
   const brake = el('brake')
   const search = el<HTMLButtonElement>('openSearch')
   const target = el('target')
+  const touch = matchMedia('(max-width: 800px), (pointer: coarse)')
   let stopped = false
   return function update(markers: Marker[], cockpit: boolean) {
     if (stopped !== flight.stopped) {
@@ -62,47 +66,50 @@ export function createHud(flight: Flight, choose: (s: Star) => void) {
     }
     if (search.disabled !== !!flight.jump) search.disabled = !!flight.jump
     const w = innerWidth, h = innerHeight
-    const compact = w < 680 || h < 520
-    const limit = compact ? 3 : pool.length
+    const compact = w <= 680 || h <= 520
+    const limit = compact ? 2 : w < 1100 ? 3 : pool.length
+    const width = compact ? 180 : 208
+    const top = touch.matches ? 68 : 94
+    const bottom = Math.min(h - (touch.matches ? (h <= 540 ? 104 : 140) : 16), cockpit ? h*.75 : h)
+    const shipHalfWidth = Math.min(w*.19, h*.17)
+    const ship = { left: w/2 - shipHalfWidth, right: w/2 + shipHalfWidth, top: h*.50, bottom: h*.79 }
+    const aim = h * (cockpit ? .50 : .45)
+    const reticle = { left:w/2-32, right:w/2+32, top:aim-16, bottom:aim+16 }
+    const selection = target.hidden ? null : target.getBoundingClientRect()
     let total = 0
     markers.sort((a,b) => a.rank - b.rank)
     for (const m of markers) {
       if (total >= limit || flight.jump) break
       const { x, y, star } = m
-      const close = m.distance < 1
-      const width = close ? (compact ? 178 : 204) : 16 + star.name.length * 8
-      const height = close ? 98 : 30
-      const gap = close ? Math.max(42, Math.min(80, m.size * .095)) : 22
-      const left = x + gap + width < w - 10
-        ? x + gap : Math.max(10, x - gap - width)
-      let mid = y - (close ? 52 : 20)
-      if (close) {
-        // Keep the details attached to the star even at the edges of the glass.
-        const min = left + width > w - 275 ? 124 : 64
-        mid = Math.max(min, Math.min(h - (cockpit || compact ? 148 : 64), mid))
-        if (left < x && left + width > x) mid = y > min + 85 ? y - 85 : y + 85
-      } else {
-        if (x < 18 || x > w - 18 || mid < 40 || left + width > w - 10) continue
-        if (mid < 98 && left + width > w - 300) continue
-        if (y > h * (compact ? .74 : .91)) continue
-        if (!cockpit && y > h*.49 && y < h*.79 && left + width > w*.5 - h*.15 && left < w*.5 + h*.15) continue
-        if (cockpit && (x < w*.12 || left + width > w*.88 || y > h*.74)) continue
-        if (Math.abs(x - w*.5) < 45 && Math.abs(y - h*(cockpit ? .5 : .45)) < 42) continue
+      if (x < 9 || x > w-9 || y < 12 || y > bottom) continue
+      if (y < top && (x < 92 || x > w - 268)) continue
+      const point = { left:x-5, right:x+5, top:y-5, bottom:y+5 }
+      if ((!cockpit && overlaps(point,ship)) || (selection && overlaps(point,selection))) continue
+
+      // Every name gets its full readout. Try the outward side first, then
+      // the opposite side and finally above or below on narrow screens.
+      const gap = Math.max(compact ? 23 : 30, Math.min(74, m.size * .085))
+      const half = (compact ? 44 : 49) + (star.type.length > 14 || star.mag == null ? 9 : 0)
+      const side = x < w/2 ? -1 : 1
+      for (let i = 0; i < 4; i++) {
+        const direction = i === 0 ? side : -side
+        const left = i < 2 ? (direction > 0 ? x + gap : x - gap - width)
+          : Math.min(w-width-10, Math.max(10, x - width/2))
+        if (left < 9 || left + width > w-9) continue
+        const offset = i < 2 ? (y < top + half + 35 ? 35 : -35) : (i === 2 ? -1 : 1) * (half + gap)
+        const mid = Math.max(top + half, Math.min(bottom - half, y + offset))
+        if (i >= 2 && Math.abs(mid-y) < half+15) continue
+        const card = { left, top:mid-half, right:left+width, bottom:mid+half }
+        if (card.bottom > bottom || overlaps(card,reticle) || (!cockpit && overlaps(card,ship))) continue
+        if (selection && overlaps(card,selection,8)) continue
+        // Include the star and leader in collision checks, so binary pairs
+        // don't get overlapping readouts. A jump target has first priority.
+        const footprint = { left: Math.min(left,x), top: Math.min(card.top,y),
+          right: Math.max(card.right,x), bottom: Math.max(card.bottom,y) }
+        if (pool.some(({bounds}, j) => j < total && overlaps(footprint,bounds,compact ? 15 : 32))) continue
+        pool[total++].show(m, card)
+        break
       }
-      if (!target.hidden && mid < 195 && Math.abs(x-w*.5) < 320) continue
-      // A pair like Sirius A/B shares almost the same sightline. Prefer the
-      // jump target, then the nearer component, without stacking their labels.
-      const pad = close ? 14 : Math.min(w*.07, 70)
-      let blocked = false
-      for (let i = 0; i < total; i++) {
-        const box = pool[i].bounds
-        if (Math.min(x,left) < box.right+pad && Math.max(x,left+width) > box.left-pad &&
-            Math.min(y,mid-height/2) < box.bottom+40 && Math.max(y,mid+height/2) > box.top-40) {
-          blocked = true
-          break
-        }
-      }
-      if (!blocked) pool[total++].show(m, close, left, mid, width, height)
     }
     for (; total < pool.length; total++) pool[total].anchor.hidden = true
   }

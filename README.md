@@ -4,10 +4,11 @@
 
 ## Flying
 
-- Steer with **WASD**, **arrows**, a drag across the sky or the touch joystick. Hold **Shift** or **Boost** to accelerate. On touchscreens, the two-arrow button swaps the joystick and throttle sides. The browser remembers your choice.
+- On desktop, press **F** or use the upper-right fullscreen button on the start screen or in flight. Press **Esc** to exit fullscreen.
+- Steer with **WASD**, **arrows**, a drag across the sky or the touch joystick. Hold **Shift** or **Boost** to accelerate. On mobile, use the arrows at the bottom center to swap the joystick and throttle sides. The browser remembers your choice.
 - **Space** or the pause button stops and resumes flight. Turn while stopped to circle the ship in chase view or look around in the cockpit.
-- Use the magnifier or **/** to search by name or ID, such as **HR 2491**. The flight pauses while you search. Close search with **Back**, **Escape** or the close button.
-- Choose a result or star label, then press **J** or tap **Jump**. Stars within one parsec show their details beside them. Distances are measured from the Sun. Smaller visual magnitudes mean brighter stars.
+- Use the upper-left magnifier or **/** to search by name or ID, such as **HR 2491**. The flight pauses while you search. Close search with **Back**, **Escape** or the close button.
+- Choose a result or star label, then press **J** or tap **Jump**. Every label includes the constellation, spectral type, visual magnitude and distance from the Sun. Smaller visual magnitudes mean brighter stars.
 - **C** switches between chase view and the cockpit, where the dashboard shows speed in pc/s. **M** enables or mutes the original Web Audio music and engine hum. Sound starts off.
 
 ## Development
