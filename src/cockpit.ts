@@ -192,10 +192,10 @@ function instruments() {
     const reading = speed === null ? '—' : speed.toFixed(speed >= 10 ? 1 : 2)
     ctx.textAlign = 'center'
     ctx.fillStyle = '#f5fbff'
-    ctx.font = '600 96px "Space Grotesk Variable", sans-serif'
+    ctx.font = '600 96px -apple-system, system-ui, sans-serif'
     ctx.fillText(reading,288,108,236)
     ctx.fillStyle = gold
-    ctx.font = '52px "IBM Plex Mono", monospace'
+    ctx.font = '500 52px -apple-system, system-ui, sans-serif'
     ctx.fillText('pc/s',288,166)
     // Pitch and bank cues flank the unit label.
     for (const s of [-1,1]) {

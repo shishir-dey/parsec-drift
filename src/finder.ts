@@ -1,13 +1,15 @@
 import { distance, located, LY, search, type Located, type Star } from './catalogue.ts'
+import { renderDetails } from './details.ts'
 
 export function el<T extends HTMLElement = HTMLElement>(id: string): T {
   return document.getElementById(id) as T
 }
 
-export function createFinder(catalogue: Star[], travel: (star: Located) => void) {
+export function createFinder(catalogue: Star[], travel: (star: Located) => void, releaseControls: () => void) {
   const input = el<HTMLInputElement>('search')
   const lookup = el<HTMLDialogElement>('lookup')
-  const trigger = el('openSearch')
+  const starDetails = el<HTMLDialogElement>('starDetails')
+  const trigger = el<HTMLButtonElement>('openSearch')
   const results = el('results')
   const target = el('target')
   let selected: Star | null = null
@@ -17,39 +19,67 @@ export function createFinder(catalogue: Star[], travel: (star: Located) => void)
   let cursor = -1
   let closing = false
 
-  // A search takes one same-document history entry. Back leaves the flight
-  // intact. Explicit dismissal and selection also consume this entry.
+  // Both dialogs use one same-document history entry, leaving flight intact.
+  function activeDialog() {
+    return lookup.open ? lookup : starDetails.open ? starDetails : null
+  }
+
+  function remember(dialog: HTMLDialogElement) {
+    const star = dialog === starDetails && selected ? catalogue.indexOf(selected) : undefined
+    history.pushState({ parsecDialog: dialog.id, star }, '')
+  }
+
+  function show(dialog: HTMLDialogElement) {
+    releaseControls()
+    if (!closing && !history.state?.parsecDialog) remember(dialog)
+    dialog.showModal()
+    dialog.scrollTop = 0
+  }
+
   function open() {
-    if (lookup.open) return
+    if (activeDialog()) return
     selected = null
     target.hidden = true
-    if (!history.state?.parsecSearch) history.pushState({ parsecSearch: true }, '')
-    lookup.showModal()
+    show(lookup)
     input.setAttribute('aria-expanded', 'true')
     input.focus({ preventScroll: true })
     populate()
   }
 
+  function openDetails() {
+    if (!selected || activeDialog()) return
+    renderDetails(selected, catalogue)
+    show(starDetails)
+    el('closeDetails').focus({ preventScroll: true })
+  }
+
   function close() {
-    if (!lookup.open) return
-    lookup.close()
-    input.setAttribute('aria-expanded', 'false')
-    input.removeAttribute('aria-activedescendant')
-    input.value = ''
-    if (!closing && history.state?.parsecSearch) {
+    const dialog = activeDialog()
+    if (!dialog) return
+    dialog.close()
+    if (dialog === lookup) {
+      input.setAttribute('aria-expanded', 'false')
+      input.removeAttribute('aria-activedescendant')
+      input.value = ''
+    }
+    if (!closing && history.state?.parsecDialog) {
       closing = true
       history.back()
     }
   }
 
   window.addEventListener('popstate', event => {
-    if (event.state?.parsecSearch) {
-      // Forward can restore the dialog, but never start a flight from Home.
-      if (trigger.getClientRects().length) open()
+    const current = activeDialog()
+    const id = event.state?.parsecDialog
+    if (closing && current) {
+      // Another dialog opened before the last history.back() finished.
+      remember(current)
+    } else if (id) {
+      // Forward only restores a dialog when its flight and selection still exist.
+      if (!trigger.getClientRects().length || trigger.disabled) history.replaceState(null, '')
+      else if (id === lookup.id) open()
+      else if (id === starDetails.id && selected === catalogue[event.state.star]) openDetails()
       else history.replaceState(null, '')
-    } else if (closing && lookup.open) {
-      // Opening again before the previous history.back() finished.
-      history.pushState({ parsecSearch: true }, '')
     } else {
       close()
     }
@@ -67,7 +97,7 @@ export function createFinder(catalogue: Star[], travel: (star: Located) => void)
     selected = star
     el('targetName').textContent = star.name + ' · ' + star.constellation
     el('targetInfo').textContent = [
-      star.type, star.mag == null ? 'Brightness unknown' : star.mag.toFixed(2) + ' mag',
+      star.type === '—' ? '' : star.type, star.mag == null ? '' : star.mag.toFixed(2) + ' mag',
       star.pc == null ? '' : distance(star.pc) + ' from Sun',
       located(star) ? '' : 'position unknown',
     ].filter(Boolean).join('  ·  ')
@@ -129,15 +159,19 @@ export function createFinder(catalogue: Star[], travel: (star: Located) => void)
   }
 
   trigger.onclick = open
-  lookup.oncancel = event => {
-    event.preventDefault()
-    close()
-  }
-  lookup.onclick = event => {
-    if (event.target !== lookup) return
-    const rect = lookup.getBoundingClientRect()
-    if (event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom) close()
+  el('details').onclick = openDetails
+  el('closeDetails').onclick = close
+  for (const dialog of [lookup, starDetails]) {
+    dialog.oncancel = event => {
+      event.preventDefault()
+      close()
+    }
+    dialog.onclick = event => {
+      if (event.target !== dialog) return
+      const rect = dialog.getBoundingClientRect()
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) close()
+    }
   }
   input.oninput = populate
   input.onkeydown = e => {
@@ -149,6 +183,7 @@ export function createFinder(catalogue: Star[], travel: (star: Located) => void)
     } else if (e.key === 'Enter' && items[cursor]) {
       e.preventDefault()
       choose(items[cursor])
+      el('details').focus({ preventScroll: true })
     } else if (e.code === 'KeyJ' && items[cursor] && input.value.length > 1 &&
       !search(catalogue, input.value + e.key).length) {
       e.preventDefault()
@@ -163,5 +198,9 @@ export function createFinder(catalogue: Star[], travel: (star: Located) => void)
   visualViewport?.addEventListener('resize', size)
   size()
 
-  return { input, reset, choose, open, jump: () => selected ? jump() : open() }
+  return {
+    get modalOpen() { return !!activeDialog() },
+    reset, choose, open,
+    jump: () => selected ? jump() : open(),
+  }
 }

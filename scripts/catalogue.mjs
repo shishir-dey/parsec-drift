@@ -49,6 +49,8 @@ function readCatalogue() {
     rows.push({
       name, aliases: aliases.filter(id => id !== distance), constellation,
       named: names.has(name) || !hr || Boolean(neighbour),
+      iau: names.has(name) || undefined,
+      nearby: neighbour ? true : undefined,
       type, mag: magnitude === '—' ? null : Number(magnitude),
       ly: neighbour?.ly ?? null, keys,
     })

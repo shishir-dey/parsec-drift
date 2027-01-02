@@ -5,6 +5,8 @@ export type RecordData = {
   aliases: string[]
   constellation: string
   named: boolean
+  iau?: boolean
+  nearby?: boolean
   type: string
   mag: number | null
   ra: number | null

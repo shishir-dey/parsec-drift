@@ -14,9 +14,9 @@
   <canvas id="space" aria-label="Flight view"></canvas>
   <div id="shade"></div>
   <main id="menu">
-    <h1><img src="./mark.svg" alt="" /><span>PARSEC <b>DRIFT</b></span></h1>
+    <h1><img src="./mark.svg" alt="" /><span>Parsec Drift</span></h1>
     <button id="start" disabled>
-      <svg viewBox="0 0 16 18" width="22" height="24" aria-hidden="true"><path fill="#fffbe8" stroke="currentColor" stroke-linejoin="round" stroke-width="2.5" d="M1 2.6Q1 .6 3 1.6l11.5 6.5q1.5.9 0 1.8L3 16.4Q1 17.4 1 15.4Z"/></svg>
+      <svg viewBox="0 0 16 18" width="16" height="18" aria-hidden="true"><path fill="currentColor" d="M1 2.6Q1 .6 3 1.6l11.5 6.5q1.5.9 0 1.8L3 16.4Q1 17.4 1 15.4Z"/></svg>
       Start
     </button>
     <div id="loading" role="status">Loading stars…</div>
@@ -37,7 +37,7 @@
       <div id="field">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
         <input id="search" aria-label="Search stars by name or ID" placeholder="Search stars by name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-controls="results" aria-expanded="false" autofocus />
-        <button id="clear" class="plain" aria-label="Close search">×</button>
+        <button id="clear" class="plain" aria-label="Close search"><svg class="icon" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
       </div>
       <div id="dropdown">
         <div id="resultTitle" class="caption"></div>
@@ -51,10 +51,36 @@
       </footer>
     </dialog>
     <div id="target" class="panel" hidden>
-      <div><div id="targetName"></div><div id="targetInfo"></div></div>
-      <button id="jump"><kbd>J</kbd> Jump</button>
-      <button id="dismiss" class="plain" aria-label="Clear star selection">×</button>
+      <div id="selection"><div id="targetName"></div><div id="targetInfo"></div></div>
+      <div id="actions">
+        <button id="jump">Jump <kbd>J</kbd></button>
+        <button id="details" aria-haspopup="dialog" aria-controls="starDetails" title="Star details and sources">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7.5 3 2 5v14q5.5-2 10 1 4.5-3 10-1V5Q16.5 3 12 6v14"/></svg>
+          Details
+        </button>
+      </div>
+      <button id="dismiss" class="plain" aria-label="Clear star selection"><svg class="icon" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
     </div>
+    <dialog id="starDetails" class="panel" aria-labelledby="detailName">
+      <button id="closeDetails" class="plain" aria-label="Close star details" autofocus><svg class="icon" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+      <article>
+        <header>
+          <canvas id="detailSky" width="600" height="248" role="img"></canvas>
+          <h2 id="detailName"></h2>
+          <div id="detailRegion"></div>
+        </header>
+        <p id="description"></p>
+        <dl id="measurements"></dl>
+        <section>
+          <h3>Also known as</h3>
+          <p id="identifiers"></p>
+        </section>
+        <footer>
+          <h3>Sources and further reading</h3>
+          <div id="references"></div>
+        </footer>
+      </article>
+    </dialog>
     <div id="touch">
       <div id="stick" role="group" aria-label="Drag to steer"><div id="stickKnob"></div></div>
       <button id="swap" title="Swap touch controls" aria-label="Swap touch controls" aria-pressed="false">

@@ -19,7 +19,6 @@ async function start() {
   const menu = el('menu')
   const game = el('game')
   const startButton = el<HTMLButtonElement>('start')
-  const lookup = el<HTMLDialogElement>('lookup')
   const keys = new Set<string>()
   let cockpit = false
   let sound = false
@@ -38,7 +37,7 @@ async function start() {
     flight.travel(star)
     audio.jump()
     notice('Jumping to ' + star.name, 1500)
-  })
+  }, releaseControls)
   const hud = createHud(flight, finder.choose)
   function home() {
     cancelAnimationFrame(frame)
@@ -79,9 +78,8 @@ async function start() {
   })
 
   const movement = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']
-  finder.input.addEventListener('focus', releaseControls)
   window.addEventListener('keydown', e => {
-    if (game.hidden || lookup.open || e.metaKey || e.ctrlKey || e.altKey) return
+    if (game.hidden || finder.modalOpen || e.metaKey || e.ctrlKey || e.altKey) return
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return
     if (movement.includes(e.code)) {
       keys.add(e.code)
@@ -103,8 +101,9 @@ async function start() {
   })
   window.addEventListener('keyup', e => keys.delete(e.code))
 
-  let drag: { id: number, x: number, y: number, radius: number } | null = null
+  let drag: { id: number, x: number, y: number, radius: number, travel: number } | null = null
   let dx = 0, dy = 0, boosting = false
+  const stick = el('stick')
   const knob = el('stickKnob')
   function release() {
     drag = null
@@ -117,16 +116,17 @@ async function start() {
     const r = Math.max(drag.radius, Math.hypot(x,y))
     dx = x/r
     dy = -y/r
-    knob.style.transform = 'translate(' + dx*27 + 'px,' + -dy*27 + 'px)'
+    knob.style.transform = 'translate(' + dx*drag.travel + 'px,' + -dy*drag.travel + 'px)'
   }
-  for (const area of [canvas, el('stick')]) {
+  for (const area of [canvas, stick]) {
     area.onpointerdown = e => {
-      if (game.hidden || lookup.open || drag || e.button !== 0) return
+      if (game.hidden || finder.modalOpen || drag || e.button !== 0) return
       const rect = area.getBoundingClientRect()
-      const stick = area !== canvas
+      const onStick = area === stick
       drag = {
-        id: e.pointerId, x: stick ? rect.left + rect.width/2 : e.clientX,
-        y: stick ? rect.top + rect.height/2 : e.clientY, radius: stick ? rect.width*.36 : 72,
+        id: e.pointerId, x: onStick ? rect.left + rect.width/2 : e.clientX,
+        y: onStick ? rect.top + rect.height/2 : e.clientY, radius: onStick ? rect.width*.36 : 72,
+        travel: (stick.clientWidth - knob.offsetWidth) / 2,
       }
       area.setPointerCapture(e.pointerId)
       steer(e)
@@ -168,7 +168,7 @@ async function start() {
     frame = requestAnimationFrame(animate)
     const dt = Math.max(0, Math.min(.08, (t - last)/1000))
     last = t
-    if (lookup.open) {
+    if (finder.modalOpen) {
       audio.update(0)
       return
     }

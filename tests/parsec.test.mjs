@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { LY, located, makeStar, search } from '../src/catalogue.ts'
 import { Flight, CRUISE } from '../src/flight.ts'
+import { profile } from '../src/details.ts'
+import { notes } from '../src/notes.ts'
 
 const stars = JSON.parse(readFileSync('public/data/stars.json', 'utf8')).map(makeStar)
 const first = q => search(stars, q)[0]
@@ -45,6 +47,37 @@ test('search normalizes punctuation, names and numeric designations', () => {
   assert.equal(first('barnard’s star').name, "Barnard's Star")
   assert.equal(first('TRAPPIST-1').position, null)
   assert.equal(first('Sol').position.length(), 0)
+})
+
+test('all entries have sourced details, keeping unknown measurements out of the chart', () => {
+  assert.equal(stars.filter(s => s.iau).length, 702)
+  assert.equal(stars.filter(s => s.nearby).length, 33)
+  for (const s of stars) {
+    const { description, sources, rows } = profile(s, stars)
+    assert.ok(sources.size > 0 && description.length > 0, s.name)
+    assert.doesNotMatch(description, /NaN|undefined|Infinity/)
+    assert.equal(rows.get('Navigation') === 'position unknown', !located(s))
+    assert.equal(rows.has('Distance from Sun'), s.pc !== null)
+    assert.equal(rows.has('Right ascension (J2000)'), s.ra !== null && s.pc !== 0)
+    assert.equal(sources.has('HYG v4.1'), s.hyg !== null)
+  }
+  assert.match(profile(first('Teegarden'), stars).rows.get('Distance from Sun'), /12.50 ly/)
+  assert.equal(profile(first('Sol'), stars).rows.get('Position'), 'Origin')
+})
+
+test('star notes identify a unique object and similar names keep distinct references', () => {
+  for (const [name, note] of notes) {
+    assert.equal(stars.filter(s => s.name === name).length, 1, name)
+    assert.equal(new URL(note.url).protocol, 'https:')
+  }
+  const sirius = profile(first('HR 2491'), stars)
+  const companion = profile(first('Sirius B'), stars)
+  assert.ok(sirius.sources.has('NASA'))
+  assert.notEqual(sirius.sources.get('NASA'), companion.sources.get('NASA'))
+  assert.notEqual(sirius.description, companion.description)
+  assert.equal(first('HR 628').name, first('HR 629').name)
+  assert.ok(profile(first('HR 628'), stars).aliases.includes('HD 13294'))
+  assert.ok(profile(first('HR 629'), stars).aliases.includes('HD 13295'))
 })
 
 test('cruise, boost, stop and look around, then resume and return home', () => {
