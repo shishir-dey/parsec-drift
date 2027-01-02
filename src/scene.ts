@@ -8,6 +8,20 @@ import { createSky } from './sky.ts'
 import type { Located } from './catalogue.ts'
 import type { Flight } from './flight.ts'
 
+// The touch layout puts the swap control directly below the ship. Measure
+// its edge when laying out the view so a phone's safe area is included.
+export function chaseFrame(width: number, height: number, swapTop: number) {
+  const distance = 28 + Math.max(0, height / width - 1) * 15
+  const radius = height * 3.5 / distance
+  const center = swapTop > 0 ? Math.min(.725, (swapTop - radius) / height) : .68
+  // Keep the path from the nose to the reticle clear of star labels.
+  const bounds = {
+    left: width / 2 - radius, right: width / 2 + radius,
+    top: height * .5, bottom: height * center + radius,
+  }
+  return { center, distance, bounds }
+}
+
 export async function sceneFor(canvas: HTMLCanvasElement, flight: Flight, stars: Located[]) {
   const renderer = new WebGPURenderer({
     canvas, alpha: false, antialias: true,
@@ -47,7 +61,8 @@ export async function sceneFor(canvas: HTMLCanvasElement, flight: Flight, stars:
   const pose = new Quaternion()
   const lean = new Euler(0, 0, 0, 'YXZ')
   let orbiting = false
-  function render(dt: number, cockpit: boolean, menu = false) {
+  function render(dt: number, cockpit: boolean, frame?: ReturnType<typeof chaseFrame>) {
+    const menu = !frame
     time += dt
     rig.visible = !cockpit
     boost = menu ? 0 : MathUtils.damp(boost, Math.max(0, flight.power - 1), 5, dt)
@@ -58,14 +73,17 @@ export async function sceneFor(canvas: HTMLCanvasElement, flight: Flight, stars:
       flight.jump ? null : flight.speed)
     camera.updateProjectionMatrix()
     camera.quaternion.copy(flight.attitude)
-    const portrait = camera.aspect < 1
-    const pitchOffset = (menu ? -.16 : .1) / camera.projectionMatrix.elements[5]
+    const projection = camera.projectionMatrix.elements[5]
+    const pitchOffset = (menu ? -.16 : .1) / projection
     camera.rotateX(cockpit ? 0 : -Math.atan(pitchOffset))
     camera.rotateZ(-flight.yaw * .095)
-    const distance = 21 + Math.max(0, 1 / camera.aspect - 1) * 11
-    const height = menu ? .247 : portrait ? .115 : .15
-    rig.position.set(.12 * flight.yaw, -distance * height + Math.sin(time * .98) * .04, -distance)
-    rig.rotation.set(.305, 0, 0)
+    const distance = frame?.distance ?? 26 + Math.max(0, 1 / camera.aspect - 1) * 14
+    const center = frame?.center ?? (camera.aspect < 1 ? .77 : .74)
+    // Project the requested screen height at the current field of view.
+    // Compensate the viewing angle so the hull keeps its shape under boost.
+    const drop = (2 * center - 1) / projection
+    rig.position.set(.12 * flight.yaw, -distance * drop + Math.sin(time * .98) * .04, -distance)
+    rig.rotation.set((menu ? .55 : .45) - Math.atan(drop), 0, 0)
     if (flight.stopped && !cockpit) {
       // In a stationary orbit the player can inspect the hull from every side.
       if (!orbiting) parked.copy(flight.attitude)

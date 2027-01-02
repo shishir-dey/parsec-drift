@@ -1,7 +1,7 @@
 import './style.css'
 import { located, makeStar, type RecordData } from './catalogue.ts'
 import { Flight } from './flight.ts'
-import { sceneFor } from './scene.ts'
+import { chaseFrame, sceneFor } from './scene.ts'
 import { createFinder, el } from './finder.ts'
 import { createHud } from './hud.ts'
 import { Soundscape } from './sound.ts'
@@ -50,11 +50,12 @@ async function start() {
     flight.home()
     game.hidden = true
     menu.hidden = false
-    scene.render(0, false, true)
+    scene.render(0, false)
   }
   function view() {
     cockpit = !cockpit
     document.body.classList.toggle('cockpit', cockpit)
+    if (!cockpit) layoutChase()
     const label = cockpit ? 'Chase view' : 'Cockpit view'
     el('view').setAttribute('aria-pressed', String(cockpit))
     el('view').setAttribute('aria-label', label)
@@ -149,6 +150,10 @@ async function start() {
 
   const swap = el('swap')
   const touch = el('touch')
+  let chase: ReturnType<typeof chaseFrame>
+  function layoutChase() {
+    chase = chaseFrame(innerWidth, innerHeight, swap.getBoundingClientRect().top)
+  }
   function setSwapped(swapped: boolean) {
     touch.classList.toggle('swapped', swapped)
     swap.setAttribute('aria-pressed', String(swapped))
@@ -175,24 +180,26 @@ async function start() {
     const yaw = dx || held('KeyD','ArrowRight') - held('KeyA','ArrowLeft')
     const pitch = dy || held('KeyW','ArrowUp') - held('KeyS','ArrowDown')
     flight.step(dt, yaw, pitch, boosting || !!held('ShiftLeft','ShiftRight'))
-    scene.render(dt, cockpit)
-    hud(scene.markers, cockpit)
+    scene.render(dt, cockpit, chase)
+    hud(scene.markers, cockpit, chase.bounds)
     audio.update(flight.power)
   }
 
   // Home is a still composition. The simulation and input loop only run in flight.
   window.addEventListener('resize', () => {
-    if (game.hidden) scene.render(0, false, true)
+    if (game.hidden) scene.render(0, false)
+    else layoutChase()
   })
   startButton.onclick = () => {
     if (!game.hidden) return
     menu.hidden = true
     game.hidden = false
+    layoutChase()
     if (sound) audio.enable(true)
     last = performance.now()
     animate(last)
   }
-  scene.render(0, false, true)
+  scene.render(0, false)
   el('loading').remove()
   startButton.disabled = false
 }

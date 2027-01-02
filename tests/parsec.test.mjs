@@ -5,12 +5,26 @@ import { LY, located, makeStar, search } from '../src/catalogue.ts'
 import { Flight, CRUISE } from '../src/flight.ts'
 import { profile } from '../src/details.ts'
 import { notes } from '../src/notes.ts'
+import { chaseFrame } from '../src/scene.ts'
 
 const stars = JSON.parse(readFileSync('public/data/stars.json', 'utf8')).map(makeStar)
 const first = q => search(stars, q)[0]
 const run = (flight, seconds, yaw = 0, pitch = 0, boost = false) => {
   for (let i = 0; i < seconds * 60; i++) flight.step(1/60, yaw, pitch, boost)
 }
+
+test('chase view lowers the ship on phones and keeps it above the swap control', () => {
+  const desktop = chaseFrame(1440, 900, 0)
+  const portrait = chaseFrame(390, 844, 762)
+  assert.ok(desktop.center > .65 && portrait.center > desktop.center)
+  assert.ok(portrait.distance > desktop.distance)
+  for (const [width, height, swapTop] of [[390,844,762], [844,390,315], [568,320,256], [768,1024,942]]) {
+    const { center, bounds } = chaseFrame(width, height, swapTop)
+    assert.ok(bounds.top < center * height && center * height < bounds.bottom)
+    assert.ok(bounds.bottom <= swapTop)
+    assert.ok(bounds.left > 0 && bounds.right < width)
+  }
+})
 
 test('complete catalogue, finite positions, missing distances excluded and reported', () => {
   assert.equal(stars.length, 9282)

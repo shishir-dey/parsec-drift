@@ -58,7 +58,7 @@ export function createHud(flight: Flight, choose: (s: Star) => void) {
   const target = el('target')
   const touch = matchMedia('(max-width: 800px), (pointer: coarse)')
   let stopped = false
-  return function update(markers: Marker[], cockpit: boolean) {
+  return function update(markers: Marker[], cockpit: boolean, ship: Rect) {
     if (stopped !== flight.stopped) {
       stopped = flight.stopped
       brake.setAttribute('aria-label', stopped ? 'Resume' : 'Stop')
@@ -71,8 +71,6 @@ export function createHud(flight: Flight, choose: (s: Star) => void) {
     const width = compact ? 180 : 208
     const top = touch.matches ? 68 : 94
     const bottom = Math.min(h - (touch.matches ? (h <= 540 ? 104 : 140) : 16), cockpit ? h*.75 : h)
-    const shipHalfWidth = Math.min(w*.19, h*.17)
-    const ship = { left: w/2 - shipHalfWidth, right: w/2 + shipHalfWidth, top: h*.50, bottom: h*.79 }
     const aim = h * (cockpit ? .50 : .45)
     const reticle = { left:w/2-32, right:w/2+32, top:aim-16, bottom:aim+16 }
     const selection = target.hidden ? null : target.getBoundingClientRect()
